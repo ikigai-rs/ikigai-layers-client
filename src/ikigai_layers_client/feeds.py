@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import door, files, message, show
+from . import door, entry_pages, files, message, show
 
 _LAYER_IRI = re.compile(r"urn:layer:([a-z0-9-]+)\Z")
 
@@ -50,25 +50,8 @@ def catalog(d) -> dict[str, set[str]]:
 
 def pages(d, layer: str, **filters):
     """All of a layer's entries, advancing only on valid increasing sequence numbers."""
-    after, limit = 0, 25
-    while True:
-        doc = json.loads(
-            d.source(
-                f"urn:layer:{layer}:entries",
-                after=str(after),
-                limit=str(limit),
-                **filters,
-                **{"as": "application/ld+json"},
-            ).data
-        )
-        page = doc.get("@graph", [])
+    for _, page in entry_pages.pages(d, layer, limit=25, **filters):
         yield from page
-        if len(page) < limit:
-            break
-        next_after = max(int(files.one(n.get("seq")) or 0) for n in page)
-        if next_after <= after:
-            raise ValueError(f"layer `{layer}` returned entries without advancing its sequence")
-        after = next_after
 
 
 def listing(d, args, say) -> int:
