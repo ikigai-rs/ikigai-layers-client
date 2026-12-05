@@ -357,7 +357,7 @@ name, size, media type and digest, **never its content**:
 `read --kind brief,issue` shows only those kinds (`message`, `question`, `brief`, `issue`,
 `file`); `read --json` lists the entries as JSON-LD with any file's content replaced by a note,
 so neither a terminal nor an agent's context fills with base64.
-The client follows the host’s truncation cursor when a byte budget cuts an entries page short.
+The client follows the host's truncation cursor when a byte budget cuts an entries page short.
 
 **Saving a file.** `ikigai-layers save ENTRY [PATH]` writes the file's bytes to `PATH` (a
 directory: the file's own name in it; no `PATH`: your downloads directory), after checking its

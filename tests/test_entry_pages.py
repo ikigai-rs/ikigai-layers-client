@@ -34,6 +34,44 @@ def test_feed_follows_short_pages_without_yielding_cursor():
     assert d.reads == ["0", "5"]
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("continueAfter", "2"),
+        ("continueAfter", 2),
+        ("layers:continueAfter", "2"),
+        ("https://ikigai-rs.dev/ns/layers#continueAfter", [{"@value": 2}]),
+    ],
+)
+def test_cursor_can_equal_last_kept_sequence(key, value):
+    first, second, last = entry(1), entry(2), entry(3)
+    marker = {"@id": "urn:layer:talk:entries", key: value}
+    d = EntriesDoor("talk", {"0": {"@graph": [first, second, marker]}, "2": {"@graph": [last]}})
+    assert list(feeds.pages(d, "talk")) == [first, second, last]
+    assert d.reads == ["0", "2"]
+
+
+def test_cursor_behind_highest_page_sequence_is_refused():
+    first, second, last = entry(5), entry(6), entry(7)
+    d = EntriesDoor(
+        "talk",
+        {"0": {"@graph": [second, first, cursor(5)]}, "5": {"@graph": [second, last]}},
+    )
+    with pytest.raises(ValueError, match=r"layer `talk`.*cursor.*without advancing"):
+        list(feeds.pages(d, "talk"))
+    assert d.reads == ["0"]
+
+
+@pytest.mark.parametrize("value", ["abc", 1.5, True])
+def test_noninteger_cursor_is_refused_with_layer_and_value(value):
+    node = {**cursor(0), "continueAfter": value}
+    d = EntriesDoor("talk", {"0": {"@graph": [entry(1), node]}, "1": {"@graph": []}})
+    with pytest.raises(ValueError) as exc:
+        list(feeds.pages(d, "talk"))
+    assert str(exc.value) == f"layer `talk` returned an invalid entries cursor {value!r}"
+    assert d.reads == ["0"]
+
+
 @pytest.mark.parametrize("as_json", [False, True])
 def test_read_follows_short_pages_without_printing_cursor(as_json, capsys):
     first, last = entry(3), entry(6)

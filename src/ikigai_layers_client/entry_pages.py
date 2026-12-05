@@ -44,12 +44,26 @@ def pages(d, layer, *, limit, after=0, **filters):
         yield doc.get("@context"), entries
         if not entries or (not cursors and len(entries) < limit):
             return
+        last_seq = max(map(sequence, entries))
         if cursors:
-            if len(cursors) != 1 or cursors[0] is None:
+            if len(cursors) != 1:
                 raise ValueError(f"layer `{layer}` returned an invalid entries cursor")
-            next_after = int(cursors[0])
+            cursor = cursors[0]
+            try:
+                if type(cursor) not in (int, str):
+                    raise ValueError
+                next_after = int(cursor)
+            except ValueError:
+                raise ValueError(
+                    f"layer `{layer}` returned an invalid entries cursor {cursor!r}"
+                ) from None
+            if next_after < last_seq:
+                raise ValueError(
+                    f"layer `{layer}` returned an entries cursor without advancing to "
+                    f"the page's highest sequence ({next_after} is below {last_seq})"
+                )
         else:
-            next_after = max(map(sequence, entries))
+            next_after = last_seq
         if next_after <= after:
             raise ValueError(f"layer `{layer}` returned entries without advancing its sequence")
         after = next_after
