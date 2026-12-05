@@ -25,7 +25,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from ikigai import quic
 
-from . import certs, door
+from . import certs, door, entry_pages
 
 ONB = "https://ikigai-rs.dev/ns/onboard#"
 IK = "https://ikigai-rs.dev/ns#"
@@ -140,30 +140,13 @@ def current(nodes: list[dict], fingerprint: str, now: datetime) -> list[dict]:
 
 
 def _poll(d, fingerprint):
-    nodes, after = [], 0
-    while True:
-        try:
-            answer = d.source(
-                "urn:layer:grants:entries",
-                type=ONB + "Entitlement",
-                after=str(after),
-                limit=str(PAGE),
-                **{"as": "application/ld+json"},
-            )
-        except ikigai.DeniedError:
-            return []  # the lobby can post but cannot read grants until approval
-        doc = json.loads(answer.data)
-        page = doc.get("@graph") if isinstance(doc, dict) else None
-        if not isinstance(page, list) or any(not isinstance(n, dict) for n in page):
-            raise ValueError("the grants layer did not return a JSON-LD graph")
-        nodes.extend(page)
-        if len(page) < PAGE:
-            return current(nodes, fingerprint, datetime.now(UTC))
-        seqs = [_text(v) for n in page for v in _values(n, "seq", IK, "ik")]
-        next_after = max(map(int, seqs), default=after)
-        if next_after <= after:
-            raise ValueError("the grants layer's pagination did not advance")
-        after = next_after
+    nodes = []
+    try:
+        for _, page in entry_pages.pages(d, "grants", limit=PAGE, type=ONB + "Entitlement"):
+            nodes.extend(page)
+    except ikigai.DeniedError:
+        return []  # the lobby can post but cannot read grants until approval
+    return current(nodes, fingerprint, datetime.now(UTC))
 
 
 def _put(path: Path, text: str, force: bool) -> None:

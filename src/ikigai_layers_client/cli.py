@@ -43,7 +43,20 @@ from pathlib import Path
 import ikigai
 from ikigai import quic
 
-from . import __version__, certs, door, feeds, files, follow, join, message, onboard, show, work
+from . import (
+    __version__,
+    certs,
+    door,
+    entry_pages,
+    feeds,
+    files,
+    follow,
+    join,
+    message,
+    onboard,
+    show,
+    work,
+)
 
 EXIT_DOOR_ERROR = 1
 EXIT_USAGE = 2
@@ -603,18 +616,11 @@ def cmd_read(d: door.Door, args) -> int:
     by_type = {"type": message.IK + next(iter(kinds))} if kinds and len(kinds) == 1 else {}
     if concept:
         by_type["concept"] = concept
-    after, listed, context = args.after, [], None
-    while True:
-        answer = d.source(
-            f"urn:layer:{layer}:entries",
-            after=str(after),
-            limit=str(PAGE),
-            **by_type,
-            **{"as": "application/ld+json"},
-        )
-        doc = json.loads(answer.data)
-        context = doc.get("@context", context)
-        page = sorted(doc.get("@graph", []), key=lambda n: int(files.one(n.get("seq")) or 0))
+    listed, context = [], None
+    for page_context, page in entry_pages.pages(d, layer, after=args.after, limit=PAGE, **by_type):
+        if page_context is not None:
+            context = page_context
+        page.sort(key=entry_pages.sequence)
         for node in page:
             if kinds is not None and show.kind(node) not in kinds:
                 continue
@@ -623,12 +629,6 @@ def cmd_read(d: door.Door, args) -> int:
             else:
                 for line in show.lines(node):
                     _out(line)
-        if len(page) < PAGE:
-            break
-        next_after = max(int(files.one(n.get("seq"))) for n in page)
-        if next_after <= after:
-            raise Usage(f"layer `{layer}` returned entries without advancing its sequence")
-        after = next_after
     if args.json:
         _out(json.dumps({"@context": context or {}, "@graph": listed}))
     return 0
