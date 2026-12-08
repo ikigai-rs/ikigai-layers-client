@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import stat
@@ -122,3 +123,108 @@ def test_name_writes_under_the_default_root(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     assert main(["cert", "generate", "--name", "someone"]) == 0
     assert (tmp_path / ".ikigai/layers-client/someone/client.crt").exists()
+
+
+def pair(d: Path):
+    cert = x509.load_pem_x509_certificate((d / "client.crt").read_bytes())
+    key = serialization.load_pem_private_key((d / "client.key").read_bytes(), None)
+    return cert, key
+
+
+def test_the_flagless_command_and_ecdsa_p256_write_the_same_kind_of_pair(tmp_path, capsys):
+    assert main(["cert", "generate", "--dir", str(tmp_path / "plain")]) == 0
+    argv = ["cert", "generate", "--dir", str(tmp_path / "named"), "--key-algorithm", "ecdsa-p256"]
+    assert main(argv) == 0
+    capsys.readouterr()
+    for d in (tmp_path / "plain", tmp_path / "named"):
+        cert, key = pair(d)
+        assert cert.public_key().curve.name == "secp256r1"
+        assert key.curve.name == "secp256r1"
+        assert cert.signature_hash_algorithm.name == "sha256"
+        assert (d / "client.key").read_text().startswith("-----BEGIN PRIVATE KEY-----\n")
+        assert mode(d) == 0o700 and mode(d / "client.key") == mode(d / "client.crt") == 0o600
+
+
+def test_ecdsa_p384_is_the_same_layout_signed_over_sha384(tmp_path, capsys):
+    d = tmp_path / "actor"
+    assert main(["cert", "generate", "--dir", str(d), "--key-algorithm", "ecdsa-p384"]) == 0
+    out = capsys.readouterr().out
+    assert sorted(p.name for p in d.iterdir()) == ["client.crt", "client.key"]
+    assert mode(d) == 0o700
+    assert mode(d / "client.crt") == 0o600 and mode(d / "client.key") == 0o600
+    crt, key_pem = (d / "client.crt").read_text(), (d / "client.key").read_text()
+    assert crt.startswith("-----BEGIN CERTIFICATE-----\n")
+    assert key_pem.startswith("-----BEGIN PRIVATE KEY-----\n")  # PKCS#8
+    cert, key = pair(d)
+    assert isinstance(key, ec.EllipticCurvePrivateKey) and key.curve.name == "secp384r1"
+    assert cert.public_key().curve.name == "secp384r1"
+    assert cert.signature_hash_algorithm.name == "sha384"
+    cert.public_key().verify(
+        cert.signature, cert.tbs_certificate_bytes, ec.ECDSA(cert.signature_hash_algorithm)
+    )
+    assert key.public_key().public_numbers() == cert.public_key().public_numbers()
+    san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert san.get_values_for_type(x509.DNSName) == ["ikigai"]
+    assert cert.issuer == cert.subject
+    assert cert.not_valid_before_utc.year == 1975 and cert.not_valid_after_utc.year == 4096
+    der = cert.public_bytes(serialization.Encoding.DER)
+    assert f"fingerprint: {hashlib.sha256(der).hexdigest()}\n" in out
+
+
+def test_the_library_takes_the_algorithm_as_a_keyword(tmp_path):
+    cert_pem, key_pem, fp = certs.identity(key_algorithm="ecdsa-p384")
+    cert = x509.load_pem_x509_certificate(cert_pem.encode())
+    assert cert.public_key().curve.name == "secp384r1"
+    assert fp == quic.fingerprint_of_pem(cert_pem)
+    cert_pem, _, _ = certs.identity()
+    assert x509.load_pem_x509_certificate(cert_pem.encode()).public_key().curve.key_size == 256
+    fp = certs.generate(tmp_path / "a", key_algorithm="ecdsa-p384")
+    assert fp == quic.fingerprint_of_pem((tmp_path / "a" / "client.crt").read_text())
+
+
+@pytest.mark.parametrize("value", ["ecdsa-p521", "rsa", ""])
+@pytest.mark.parametrize("where", ["new", "existing"])
+def test_an_unknown_algorithm_is_refused_with_2_and_nothing_written(tmp_path, capsys, value, where):
+    d = tmp_path / "actor"
+    if where == "existing":
+        certs.generate(d)
+    before = {p.name: p.read_bytes() for p in d.iterdir()} if d.exists() else None
+    argv = ["cert", "generate", "--dir", str(d), "--key-algorithm", value]
+    for force in ([], ["--force"]):
+        assert main(argv + force) == 2
+        out, err = capsys.readouterr()
+        assert out == ""
+        assert err.startswith("ikigai-layers: unknown key algorithm ")
+        assert "ecdsa-p256" in err and "ecdsa-p384" in err and "nothing was written" in err
+        after = {p.name: p.read_bytes() for p in d.iterdir()} if d.exists() else None
+        assert after == before
+    with pytest.raises(certs.UnknownKeyAlgorithm):
+        certs.identity(key_algorithm=value)
+
+
+def test_force_replaces_a_p256_pair_whole_with_a_p384_one(tmp_path, capsys):
+    d = tmp_path / "actor"
+    old = certs.generate(d)
+    argv = ["cert", "generate", "--dir", str(d), "--key-algorithm", "ecdsa-p384"]
+    assert main(argv) == 2  # refused without --force, the pair kept
+    assert pair(d)[0].public_key().curve.name == "secp256r1"
+    assert main([*argv, "--force"]) == 0
+    capsys.readouterr()
+    cert, key = pair(d)
+    assert cert.public_key().curve.name == key.curve.name == "secp384r1"
+    assert key.public_key().public_numbers() == cert.public_key().public_numbers()
+    assert quic.fingerprint_of_pem((d / "client.crt").read_text()) != old
+    assert sorted(p.name for p in d.iterdir()) == ["client.crt", "client.key"]
+    assert mode(d / "client.crt") == mode(d / "client.key") == 0o600
+
+
+@pytest.mark.parametrize("flag", [[], ["--key-algorithm", "ecdsa-p384"]])
+def test_a_set_loads_as_the_transport_reads_it(tmp_path, capsys, flag):
+    """Upgrade: a set written with the flag absent is read as before (and a P-384 one too)."""
+    d = tmp_path / "actor"
+    assert main(["cert", "generate", "--dir", str(d), *flag]) == 0
+    capsys.readouterr()
+    other = tmp_path / "door"
+    certs.generate(other)  # any certificate stands in for the door's, to pin
+    shutil.copy(other / "client.crt", d / "server.crt")
+    quic.CertSet.from_dir(d).load()  # raises CertSetError naming a bad file

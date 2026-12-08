@@ -26,7 +26,7 @@ from cryptography.x509.oid import NameOID
 from ikigai_layers_client import certs, feeds, join, message, work
 from ikigai_layers_client import door as door_mod
 from ikigai_layers_client.cli import main
-from tests.layer_door import LayerDoor, require_ikigai
+from tests.layer_door import GRANTS, LayerDoor, require_ikigai
 from tests.test_agent_loop import (  # noqa: F401 - `world` is a fixture
     AGENT,
     ALICE,
@@ -172,6 +172,44 @@ def test_the_door_accepts_a_python_made_certificate_once_enrolled(door, capsys):
     assert me["collaborations"] == ["urn:collab:demo"]
     # The door's banner lists the actor's certificate by its short fingerprint.
     assert door.fingerprints["alice"][:16] in door.log
+
+
+@pytest.fixture(scope="module")
+def mixed_door(request, tmp_path_factory):
+    """A door with a P-384 actor beside a P-256 one, each also unenrolled."""
+    d = LayerDoor(
+        require_ikigai(request),
+        tmp_path_factory.mktemp("mixed-door"),
+        unenrolled=("outsider", "outsider-p384"),
+        grants={"alice": GRANTS["alice"], "carol-p384": GRANTS["alice-agent"]},
+        key_algorithms={"carol-p384": "ecdsa-p384", "outsider-p384": "ecdsa-p384"},
+    )
+    yield d
+    d.stop()
+
+
+def curve(door, actor):
+    pem = (door.actors[actor] / "client.crt").read_bytes()
+    return x509.load_pem_x509_certificate(pem).public_key().curve.name
+
+
+def test_a_p384_actor_is_enrolled_beside_a_p256_one(mixed_door, capsys):
+    assert curve(mixed_door, "carol-p384") == "secp384r1"
+    assert curve(mixed_door, "alice") == "secp256r1"
+    for actor in ("carol-p384", "alice", "carol-p384"):
+        code, out, err = run(capsys, "me", *mixed_door.args(actor))
+        assert code == 0, err + mixed_door.log
+        assert json.loads(out)["principal"] == f"urn:collab:participant:{actor}"
+    code, out, err = run(capsys, "say", "talk", "Hello over P-384.", *mixed_door.args("carol-p384"))
+    assert code == 0 and out.startswith("urn:layer:talk:entry:"), err
+
+
+def test_an_unenrolled_p384_actor_is_refused_as_a_p256_one_is(mixed_door, capsys):
+    assert curve(mixed_door, "outsider-p384") == "secp384r1"
+    for actor in ("outsider", "outsider-p384"):
+        code, _, err = run(capsys, "me", *mixed_door.args(actor))
+        assert code == 4, err
+        assert "has not enrolled it" in err and mixed_door.fingerprints[actor] in err
 
 
 def test_feed_discovery_and_question_channel_selection_on_the_real_catalog(door, capsys):
