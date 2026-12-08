@@ -26,7 +26,7 @@ from cryptography.x509.oid import NameOID
 from ikigai_layers_client import certs, feeds, join, message, work
 from ikigai_layers_client import door as door_mod
 from ikigai_layers_client.cli import main
-from tests.layer_door import GRANTS, LayerDoor, require_ikigai
+from tests.layer_door import LayerDoor, require_ikigai
 from tests.test_agent_loop import (  # noqa: F401 - `world` is a fixture
     AGENT,
     ALICE,
@@ -176,13 +176,13 @@ def test_the_door_accepts_a_python_made_certificate_once_enrolled(door, capsys):
 
 @pytest.fixture(scope="module")
 def mixed_door(request, tmp_path_factory):
-    """A door with a P-384 actor beside a P-256 one, each also unenrolled."""
+    """The usual door, but ``alice-agent`` holds a P-384 set beside ``alice``'s P-256 one,
+    and an unenrolled P-384 actor stands beside the unenrolled P-256 ``outsider``."""
     d = LayerDoor(
         require_ikigai(request),
         tmp_path_factory.mktemp("mixed-door"),
         unenrolled=("outsider", "outsider-p384"),
-        grants={"alice": GRANTS["alice"], "carol-p384": GRANTS["alice-agent"]},
-        key_algorithms={"carol-p384": "ecdsa-p384", "outsider-p384": "ecdsa-p384"},
+        key_algorithms={"alice-agent": "ecdsa-p384", "outsider-p384": "ecdsa-p384"},
     )
     yield d
     d.stop()
@@ -194,13 +194,15 @@ def curve(door, actor):
 
 
 def test_a_p384_actor_is_enrolled_beside_a_p256_one(mixed_door, capsys):
-    assert curve(mixed_door, "carol-p384") == "secp384r1"
+    assert curve(mixed_door, "alice-agent") == "secp384r1"
     assert curve(mixed_door, "alice") == "secp256r1"
-    for actor in ("carol-p384", "alice", "carol-p384"):
+    for actor in ("alice-agent", "alice", "alice-agent"):
         code, out, err = run(capsys, "me", *mixed_door.args(actor))
         assert code == 0, err + mixed_door.log
         assert json.loads(out)["principal"] == f"urn:collab:participant:{actor}"
-    code, out, err = run(capsys, "say", "talk", "Hello over P-384.", *mixed_door.args("carol-p384"))
+    code, out, err = run(
+        capsys, "say", "talk", "Hello over P-384.", *mixed_door.args("alice-agent")
+    )
     assert code == 0 and out.startswith("urn:layer:talk:entry:"), err
 
 

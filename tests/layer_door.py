@@ -88,12 +88,10 @@ class LayerDoor:
         *,
         unenrolled=("outsider",),
         public_join=False,
-        grants: dict[str, list[str]] | None = None,
         key_algorithms: dict[str, str] | None = None,
     ):
-        """``grants`` replaces :data:`GRANTS` (the enrolled actors); ``key_algorithms`` names
-        an actor's ``--key-algorithm`` (``ecdsa-p256``, the default, for any not named)."""
-        grants = GRANTS if grants is None else grants
+        """``key_algorithms`` names an actor's ``--key-algorithm`` (``ecdsa-p256``, the
+        default, for any actor not named)."""
         key_algorithms = key_algorithms or {}
         self.root = root
         door_set = root / "door"
@@ -126,7 +124,7 @@ class LayerDoor:
         self.actors: dict[str, Path] = {}
         self.fingerprints: dict[str, str] = {}
         clients = {}
-        for name in [*grants, *unenrolled]:
+        for name in [*GRANTS, *unenrolled]:
             actor = root / "actors" / name
             if name in key_algorithms:
                 self.fingerprints[name] = certs.generate(actor, key_algorithm=key_algorithms[name])
@@ -135,14 +133,14 @@ class LayerDoor:
             shutil.copy(door_set / "server.crt", actor / "server.crt")
             shutil.copy(actor / "client.crt", door_set / "clients" / f"{name}.crt")
             self.actors[name] = actor
-            if name in grants:
+            if name in GRANTS:
                 clients[self.fingerprints[name]] = {
                     "grant": name,
                     "principal": f"urn:collab:participant:{name}",
                     "label": name,
                 }
         (home / "clients.json").write_text(json.dumps({"clients": clients}, indent=2))
-        (home / "grants.json").write_text(json.dumps(grants, indent=2))
+        (home / "grants.json").write_text(json.dumps(GRANTS, indent=2))
         for d in ("files", "state"):
             (root / d).mkdir()
         # Public test identity from age's own test vectors; scratch state only.
