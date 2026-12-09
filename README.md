@@ -235,6 +235,20 @@ ikigai-layers cert generate --name "$ME-claude"    # ~/.ikigai/layers-client/you
 Each writes `client.crt` and `client.key` (mode 0600) and prints the certificate's
 **fingerprint**. It never writes a server key: a client has no use for one.
 
+**The key: P-256 unless you ask for P-384.** By default the key is ECDSA P-256, as it always
+has been. `--key-algorithm ecdsa-p384` makes an ECDSA P-384 key instead, its certificate signed
+over SHA-384, for an operator who follows the NSA's CNSA guidance and asks for it; anything else
+is the same (the files, their modes, the name, the dates, and a fingerprint that is still the
+SHA-256 of the certificate). Choose P-384 only when the door's operator asks for it or agrees:
+the door must verify ECDSA P-384 client certificates, so **confirm with the door's operator
+before switching**. Any other value is refused (exit 2) before anything is written.
+`onboard` and `join` write a P-256 pair when the set has none and reuse one that exists, so an
+actor who wants P-384 runs `cert generate --key-algorithm ecdsa-p384` for that set first.
+
+```sh
+ikigai-layers cert generate --name "$ME-p384" --key-algorithm ecdsa-p384
+```
+
 **Why one set per actor.** The door can only tell apart what holds different keys. You and your
 Claude are different participants, each with its own grant (your Claude may hold less than you
 do), each stamped on what it says, and each revocable without touching the other. A shared key
@@ -273,6 +287,13 @@ openssl x509 -in ~/.ikigai/layers-client/"$ME"/client.crt -outform DER | shasum 
 
 Matching values mean the certificate they enroll is the one you hold. A fingerprint pasted
 into the same email as the certificate proves nothing.
+
+**A new key is a new certificate and a new fingerprint** (moving to P-384, or replacing a key
+for any reason). Make the new set in a **new** directory (`--name "$ME-p384"`), or over the old
+one with `--force` only once the operator is ready, since `--force` discards the old key. Send
+the new `client.crt` (never a key, in any message) and read its fingerprint back as above. The
+operator enrolls the new fingerprint **beside** the old one, and removes the old one only once
+the new set works.
 
 ### 6. After enrollment: who am I, say hello, and let your Claude follow
 
@@ -540,7 +561,7 @@ the enrolled set's saved door, otherwise
 
 | command | what it does |
 | --- | --- |
-| `cert generate --name NAME` (or `--dir DIR`) | write `client.crt` and `client.key` and print the fingerprint; refuses to overwrite without `--force` |
+| `cert generate --name NAME` (or `--dir DIR`) | write `client.crt` and `client.key` and print the fingerprint; refuses to overwrite without `--force`; `--key-algorithm ecdsa-p256` (the default) or `ecdsa-p384` |
 | `onboard --door URL --pin SHA256 --invite ID --code CODE` | generate an identity, pin the lobby, request enrollment, poll approval, and save config; `--server-cert FILE`, `--name NAME`, `--once` |
 | `join [HTTPS_HOST] [FEED …]` | join advertised public read-only feeds with no invite; `--name NAME` or `--cert-dir DIR` |
 | `feeds [FEED] [--scheme]` | readable feeds with newest entries, or a feed's SKOS concept tree |
@@ -593,6 +614,7 @@ else.
 | 2 | `… differs: kept it; use a separate --name for this door` (`join`) | keep this identity's pin and use another named set |
 | 4 | `refused: server.crt does not match the descriptor sha256: nothing was sent` (`join`) | get a corrected discovery descriptor and server certificate from the operator |
 | 2 | `… exists: give another PATH, --as NAME, or --force to replace it (its old content is lost)` | another file already occupies the save target, including one created during the download; choose another name or explicitly allow replacement |
+| 2 | `unknown key algorithm '…': give --key-algorithm ecdsa-p256 (the default) or ecdsa-p384; nothing was written` (`cert generate`) | give one of the two values; nothing was written |
 | 2 | a usage problem, or a file in your set: `…/server.crt is missing: it should hold the door's certificate` | fix the named file or argument |
 | 2 | `[agent] command passes {prompt} to sh, which would run an offer's text as shell commands` (`work`) | leave `{prompt}` out to get the prompt on stdin, or use `{prompt_file}` |
 | 4 | `refused: … does not match --pin: nothing was sent` | get the door certificate and fingerprint from the operator again |

@@ -81,7 +81,18 @@ def require_ikigai(request) -> str:
 class LayerDoor:
     """The door, plus one cert set per actor under :attr:`actors` (``name -> dir``)."""
 
-    def __init__(self, ikigai: str, root: Path, *, unenrolled=("outsider",), public_join=False):
+    def __init__(
+        self,
+        ikigai: str,
+        root: Path,
+        *,
+        unenrolled=("outsider",),
+        public_join=False,
+        key_algorithms: dict[str, str] | None = None,
+    ):
+        """``key_algorithms`` names an actor's ``--key-algorithm`` (``ecdsa-p256``, the
+        default, for any actor not named)."""
+        key_algorithms = key_algorithms or {}
         self.root = root
         door_set = root / "door"
         done = subprocess.run(
@@ -115,7 +126,10 @@ class LayerDoor:
         clients = {}
         for name in [*GRANTS, *unenrolled]:
             actor = root / "actors" / name
-            self.fingerprints[name] = certs.generate(actor)
+            if name in key_algorithms:
+                self.fingerprints[name] = certs.generate(actor, key_algorithm=key_algorithms[name])
+            else:
+                self.fingerprints[name] = certs.generate(actor)
             shutil.copy(door_set / "server.crt", actor / "server.crt")
             shutil.copy(actor / "client.crt", door_set / "clients" / f"{name}.crt")
             self.actors[name] = actor

@@ -174,6 +174,46 @@ def test_the_door_accepts_a_python_made_certificate_once_enrolled(door, capsys):
     assert door.fingerprints["alice"][:16] in door.log
 
 
+@pytest.fixture(scope="module")
+def mixed_door(request, tmp_path_factory):
+    """The usual door, but ``alice-agent`` holds a P-384 set beside ``alice``'s P-256 one,
+    and an unenrolled P-384 actor stands beside the unenrolled P-256 ``outsider``."""
+    d = LayerDoor(
+        require_ikigai(request),
+        tmp_path_factory.mktemp("mixed-door"),
+        unenrolled=("outsider", "outsider-p384"),
+        key_algorithms={"alice-agent": "ecdsa-p384", "outsider-p384": "ecdsa-p384"},
+    )
+    yield d
+    d.stop()
+
+
+def curve(door, actor):
+    pem = (door.actors[actor] / "client.crt").read_bytes()
+    return x509.load_pem_x509_certificate(pem).public_key().curve.name
+
+
+def test_a_p384_actor_is_enrolled_beside_a_p256_one(mixed_door, capsys):
+    assert curve(mixed_door, "alice-agent") == "secp384r1"
+    assert curve(mixed_door, "alice") == "secp256r1"
+    for actor in ("alice-agent", "alice", "alice-agent"):
+        code, out, err = run(capsys, "me", *mixed_door.args(actor))
+        assert code == 0, err + mixed_door.log
+        assert json.loads(out)["principal"] == f"urn:collab:participant:{actor}"
+    code, out, err = run(
+        capsys, "say", "talk", "Hello over P-384.", *mixed_door.args("alice-agent")
+    )
+    assert code == 0 and out.startswith("urn:layer:talk:entry:"), err
+
+
+def test_an_unenrolled_p384_actor_is_refused_as_a_p256_one_is(mixed_door, capsys):
+    assert curve(mixed_door, "outsider-p384") == "secp384r1"
+    for actor in ("outsider", "outsider-p384"):
+        code, _, err = run(capsys, "me", *mixed_door.args(actor))
+        assert code == 4, err
+        assert "has not enrolled it" in err and mixed_door.fingerprints[actor] in err
+
+
 def test_feed_discovery_and_question_channel_selection_on_the_real_catalog(door, capsys):
     code, out, err = run(capsys, "feeds", *door.args("alice"))
     assert code == 0, err

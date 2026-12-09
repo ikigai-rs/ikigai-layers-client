@@ -117,14 +117,22 @@ def _parser() -> argparse.ArgumentParser:
     generate = cert_commands.add_parser(
         "generate",
         help="write one actor's client.crt and client.key (never a server key)",
-        description="Write a self-signed ECDSA P-256 client certificate (SAN ikigai) and its "
-        "key, mode 0600, in the layout `ikigai cert generate --dir` writes, and print the "
-        "fingerprint the door's operator enrolls.",
+        description="Write a self-signed ECDSA client certificate (SAN ikigai) and its key, "
+        "mode 0600, in the layout `ikigai cert generate --dir` writes, and print the "
+        "fingerprint the door's operator enrolls (the SHA-256 of the certificate, whatever "
+        "the key). The key is ECDSA P-256 unless --key-algorithm says otherwise.",
     )
     where = generate.add_mutually_exclusive_group(required=True)
     where.add_argument("--dir", help="where to write client.crt and client.key")
     where.add_argument("--name", help="the actor: writes into ~/.ikigai/layers-client/NAME")
     generate.add_argument("--force", action="store_true", help="replace an existing pair")
+    generate.add_argument(
+        "--key-algorithm",
+        default=certs.DEFAULT_KEY_ALGORITHM,
+        metavar="ecdsa-p256|ecdsa-p384",
+        help="the key: ecdsa-p256 (the default) or ecdsa-p384 (CNSA guidance; ask the door's "
+        "operator first)",
+    )
 
     commands.add_parser("me", parents=[connection], help="who the door says this actor is")
 
@@ -323,7 +331,7 @@ def cmd_cert_generate(args) -> int:
     """Write the pair and print what to do with it."""
     directory = Path(args.dir).expanduser() if args.dir else door.default_cert_dir(args.name)
     try:
-        fingerprint = certs.generate(directory, force=args.force)
+        fingerprint = certs.generate(directory, force=args.force, key_algorithm=args.key_algorithm)
     except certs.CertExists as e:
         _err(str(e))
         return EXIT_USAGE
