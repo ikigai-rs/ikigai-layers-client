@@ -242,6 +242,8 @@ is the same (the files, their modes, the name, the dates, and a fingerprint that
 SHA-256 of the certificate). Choose P-384 only when the door's operator asks for it or agrees:
 the door must verify ECDSA P-384 client certificates, so **confirm with the door's operator
 before switching**. Any other value is refused (exit 2) before anything is written.
+`onboard` and `join` write a P-256 pair when the set has none and reuse one that exists, so an
+actor who wants P-384 runs `cert generate --key-algorithm ecdsa-p384` for that set first.
 
 ```sh
 ikigai-layers cert generate --name "$ME-p384" --key-algorithm ecdsa-p384

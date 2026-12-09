@@ -90,12 +90,12 @@ ikigai-cli 0.4.1 on macOS 27.2.
 `.venv/bin/python -m ruff format --check .` and `.venv/bin/python -m pytest -q`.
 The pinned door was built by
 `.venv/bin/python -m pytest -q --require-interop tests/test_interop.py tests/test_work.py`
-(45 passed), which calls `scripts/install-interop-door.sh`. The test-file rows below refer
+(47 passed), which calls `scripts/install-interop-door.sh`. The test-file rows below refer
 to the full gates invocation. Tests inspect captured strings and behavior; they do not establish how a terminal or assistive technology presents output.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Usage refusals and certificate instructions | Pass | `tests/test_cli.py` and `tests/test_posts.py`, `test_usage_is_refused_before_dialing`, check exit 2 and the `ikigai-layers: ` prefix; `tests/test_certs.py`, `test_the_command_prints_the_fingerprint_and_the_next_steps`, checks the fingerprint and next steps. No human comprehension evaluation. |
+| Usage refusals and certificate instructions | Pass | `tests/test_cli.py` and `tests/test_posts.py`, `test_usage_is_refused_before_dialing`, check exit 2 and the `ikigai-layers: ` prefix; `tests/test_certs.py`, `test_the_command_prints_the_fingerprint_and_the_next_steps`, checks the fingerprint and next steps; `test_an_unknown_algorithm_is_refused_with_2_and_nothing_written` checks exit 2, the prefix and both accepted values for an unknown `--key-algorithm`. No human comprehension evaluation. |
 | Follow event lines, outage messages and named refusals | Pass | `tests/test_follow.py`, including `test_lines_are_the_text_face_and_the_cursor_follows_them`, `test_an_outage_is_reported_once_then_its_end` and `test_a_refusal_stops_with_4_and_names_it`. Uses a fake door; no real terminal or network evaluation. |
 | Entry summaries, file-content elision and size refusal | Pass | `tests/test_posts.py`, `test_each_kind_shows_what_a_reader_needs`, `test_show_never_prints_a_files_content` and `test_a_file_over_the_bound_is_refused_naming_what_fits`; `tests/test_follow.py`, `test_describe_adds_the_kind_and_summary_never_the_content`. Checks fixtures, not arbitrary entry content. |
 | Agent-loop refusals, outage/skip repetition, stop-file lines and exclusion of offer text | Pass | `tests/test_agent_loop.py`, including `test_a_refusal_keeps_its_first_words_and_its_code`, `test_a_bad_configuration_is_refused_by_name`, `test_the_loop_follows_the_feed_and_reports_an_outage_once`, `test_a_skip_is_said_once_not_at_every_poll`, `test_offer_text_never_reaches_this_commands_output` and `test_work_run_once_with_the_stop_file_exits_cleanly_and_takes_nothing`. Fake-door and subprocess checks, not assistive technology tests. |

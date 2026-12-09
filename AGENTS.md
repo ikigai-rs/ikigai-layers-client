@@ -10,4 +10,5 @@ with nothing but Python.
 - Security reports go through
   [private vulnerability reporting](https://github.com/ikigai-rs/ikigai-layers-client/security/advisories/new),
   never a public issue.
+- Release notes live in [CHANGELOG.md](CHANGELOG.md), newest first.
 - Write American spelling (behavior, color, labeled).
