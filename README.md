@@ -14,9 +14,9 @@ certificate you hold, and **the door talks only to a certificate its operator ha
 A door with the enrollment lobby enabled also accepts `onboard` before enrollment.
 
 It is built on the QUIC transport of
-[ikigai-python](https://github.com/ikigai-rs/ikigai-python) (`ikigai[quic]`). ikigai-python is
+[ikigai-python](https://github.com/ikigai-rs/ikigai-python) (`ikigai-python[quic]`). ikigai-python is
 not on PyPI yet, so this package depends on it as a **git dependency pinned to the commit that
-merged that transport** (see `pyproject.toml`). Neither package is on PyPI; both install
+renamed its distribution** (see `pyproject.toml`). Neither package is on PyPI; both install
 from GitHub.
 
 ## Enroll with an invite (including Windows and WSL2)
@@ -220,6 +220,13 @@ Ubuntu 24.04 ships Python 3.12. On 22.04 (Python 3.10) install a newer one first
 Every dependency installs from a prebuilt wheel (aioquic, cryptography), so nothing is compiled.
 Activate the environment (`. ~/.venvs/ikigai-layers/bin/activate`) in each new shell, or call
 `~/.venvs/ikigai-layers/bin/ikigai-layers` directly.
+
+### Upgrading from an older version
+
+In the activated environment, run `python -m pip uninstall ikigai`, then reinstall this client
+with `python -m pip install --force-reinstall 'git+https://github.com/ikigai-rs/ikigai-layers-client'`.
+The old `ikigai` distribution and `ikigai-python` share files, so removing the old one after
+an upgrade requires reinstalling the client to restore those files.
 
 ### 2. One certificate set per actor
 
@@ -615,6 +622,7 @@ else.
 | 4 | `refused: server.crt does not match the descriptor sha256: nothing was sent` (`join`) | get a corrected discovery descriptor and server certificate from the operator |
 | 2 | `… exists: give another PATH, --as NAME, or --force to replace it (its old content is lost)` | another file already occupies the save target, including one created during the download; choose another name or explicitly allow replacement |
 | 2 | `unknown key algorithm '…': give --key-algorithm ecdsa-p256 (the default) or ecdsa-p384; nothing was written` (`cert generate`) | give one of the two values; nothing was written |
+| 2 | `both ikigai and ikigai-python are installed` | run `python -m pip uninstall ikigai`, then reinstall this client as described in the upgrade section |
 | 2 | a usage problem, or a file in your set: `…/server.crt is missing: it should hold the door's certificate` | fix the named file or argument |
 | 2 | `[agent] command passes {prompt} to sh, which would run an offer's text as shell commands` (`work`) | leave `{prompt}` out to get the prompt on stdin, or use `{prompt_file}` |
 | 4 | `refused: … does not match --pin: nothing was sent` | get the door certificate and fingerprint from the operator again |

@@ -38,7 +38,8 @@ All of it is terminal text from `src/ikigai_layers_client/`:
   (layer, sequence number, time, kind, IRI, author), then, when entry descriptions are
   requested, the entry's kind and the first words of a message (72 characters at most) or a title; its own diagnostics are lines starting
   `ikigai-layers follow:`, on stdout too, so a watcher of that stream sees them.
-- **Client-handled refusals** (`cli.py`, on stderr): each starts `ikigai-layers: `; a usage
+- **Client-handled refusals** (`cli.py` and `startup.py`, on stderr): each starts `ikigai-layers: `; a usage
+  distribution conflict says how to remove the old distribution and reinstall the client; a usage
   problem says what to give instead (give the brief a `--title`, or start it with a `# Title` line;
   give `cert generate` `--key-algorithm ecdsa-p256` or `ecdsa-p384`, naming both accepted values
   and that nothing was written), a trust
@@ -161,3 +162,4 @@ technology, if you are comfortable sharing them. Anything security-sensitive goe
 | 2026-11-12 | Recorded current automated checks and unrun evaluations in a Pass / Fail / Blocked evidence table; clarified the limits of terminal-output checks. |
 | 2026-11-22 | Escaped newlines, control characters and bidi controls in `follow` summaries and `read`'s one-line fields; tested in `tests/test_follow.py`. |
 | 2026-12-08 | Added `cert generate --key-algorithm`'s refusal of an unknown value (exit 2, `ikigai-layers: unknown key algorithm …`, naming both accepted values); tested in `tests/test_certs.py`. |
+| 2027-01-01 | Added a startup refusal with repair instructions for overlapping Python distributions; tested in `tests/test_startup.py`. |
