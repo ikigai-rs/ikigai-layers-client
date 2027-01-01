@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ikigai-layers-client"
-version = "0.1.3"
+version = "0.1.4"
 description = "Talk to an ikigai layer door over QUIC with nothing but Python: the ikigai-layers command"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,12 +20,12 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 # ikigai-python is not on PyPI yet, so it is pinned as a GIT dependency at the commit that
-# merged its QUIC transport (ikigai-rs/ikigai-python PR 35). Move the pin when this client
-# needs something newer; replace it with a version once ikigai is published.
-# `cryptography` is named because certs.py imports it directly (ikigai[quic] requires it
+# renamed the distribution (ikigai-rs/ikigai-python PR 75). Move the pin when this client
+# needs something newer; replace it with a version once ikigai-python is published.
+# `cryptography` is named because certs.py imports it directly (ikigai-python[quic] requires it
 # too); 42 is the floor aioquic 1.2 sets.
 dependencies = [
-  "ikigai[quic] @ git+https://github.com/ikigai-rs/ikigai-python@9f3f467cdd355727efda7074e7ace3b7976fc3b8",
+  "ikigai-python[quic] @ git+https://github.com/ikigai-rs/ikigai-python@01d81e32d9da6940ad70ba50cd9b332a15ae7a69",
   "cryptography>=42",
 ]
 
@@ -33,7 +33,7 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]
-ikigai-layers = "ikigai_layers_client.cli:run"
+ikigai-layers = "ikigai_layers_client.startup:run"
 
 [project.urls]
 Homepage = "https://github.com/ikigai-rs/ikigai-layers-client"
