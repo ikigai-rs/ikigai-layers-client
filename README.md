@@ -622,7 +622,7 @@ else.
 | 4 | `refused: server.crt does not match the descriptor sha256: nothing was sent` (`join`) | get a corrected discovery descriptor and server certificate from the operator |
 | 2 | `… exists: give another PATH, --as NAME, or --force to replace it (its old content is lost)` | another file already occupies the save target, including one created during the download; choose another name or explicitly allow replacement |
 | 2 | `unknown key algorithm '…': give --key-algorithm ecdsa-p256 (the default) or ecdsa-p384; nothing was written` (`cert generate`) | give one of the two values; nothing was written |
-| 2 | `both ikigai and ikigai-python are installed` | run `python -m pip uninstall ikigai`, then reinstall this client as described in the upgrade section |
+| 2 | `both ikigai and ikigai-python are installed` | run `python -m pip uninstall ikigai`, then the forced reinstall the message names; a plain reinstall leaves the client unable to start |
 | 2 | a usage problem, or a file in your set: `…/server.crt is missing: it should hold the door's certificate` | fix the named file or argument |
 | 2 | `[agent] command passes {prompt} to sh, which would run an offer's text as shell commands` (`work`) | leave `{prompt}` out to get the prompt on stdin, or use `{prompt_file}` |
 | 4 | `refused: … does not match --pin: nothing was sent` | get the door certificate and fingerprint from the operator again |

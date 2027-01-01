@@ -34,5 +34,6 @@ def test_both_distributions_stop_before_import(monkeypatch, capsys):
     assert exit_info.value.code == 2
     assert capsys.readouterr().err == (
         "ikigai-layers: both ikigai and ikigai-python are installed; "
-        "run python -m pip uninstall ikigai, then reinstall ikigai-layers-client.\n"
+        "run python -m pip uninstall ikigai, then python -m pip install --force-reinstall "
+        "'git+https://github.com/ikigai-rs/ikigai-layers-client'.\n"
     )

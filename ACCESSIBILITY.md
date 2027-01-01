@@ -38,8 +38,8 @@ All of it is terminal text from `src/ikigai_layers_client/`:
   (layer, sequence number, time, kind, IRI, author), then, when entry descriptions are
   requested, the entry's kind and the first words of a message (72 characters at most) or a title; its own diagnostics are lines starting
   `ikigai-layers follow:`, on stdout too, so a watcher of that stream sees them.
-- **Client-handled refusals** (`cli.py` and `startup.py`, on stderr): each starts `ikigai-layers: `; a usage
-  distribution conflict says how to remove the old distribution and reinstall the client; a usage
+- **Client-handled refusals** (`cli.py` and `startup.py`, on stderr): each starts `ikigai-layers: `; a
+  distribution conflict gives the two commands that remove the old one and reinstall the client; a usage
   problem says what to give instead (give the brief a `--title`, or start it with a `# Title` line;
   give `cert generate` `--key-algorithm ecdsa-p256` or `ecdsa-p384`, naming both accepted values
   and that nothing was written), a trust
